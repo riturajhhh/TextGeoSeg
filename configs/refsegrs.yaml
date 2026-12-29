@@ -1,0 +1,51 @@
+# TextGeoSeg Configuration for RefSegRS Referring Remote Sensing Segmentation
+# Optimized for CPU baseline speed (freeze_backbone: true, embed_dim: 128).
+# On GPU, set freeze_backbone: false, embed_dim: 256, num_heads: 8 for higher capacity.
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"
+    pretrained: true
+    freeze_backbone: true
+    out_dim: 128
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    local_files_only: true
+    freeze: true
+    max_length: 32
+    out_dim: 128
+
+  fusion:
+    strategy: "hybrid"           # FiLM + Cross-Attention + Spatial Correlation Gate
+    embed_dim: 128
+    num_heads: 4
+    dropout: 0.1
+
+  decoder:
+    embed_dim: 128
+    num_classes: 1
+
+training:
+  image_size: 256
+  batch_size: 8
+  num_epochs: 5
+  learning_rate: 5.0e-4
+  weight_decay: 1.0e-4
+  grad_accum_steps: 1
+  use_amp: false
+  early_stopping_patience: 4
+  checkpoint_dir: "checkpoints/refsegrs_baseline"
+  loss:
+    bce_weight: 0.5
+    dice_weight: 1.5
+    focal_weight: 0.5            # Handles small foreground objects (~7.4% FG in RefSegRS)
+    contrastive_weight: 0.1
+
+inference:
+  tile_size: 256
+  tile_overlap: 64
+  batch_size: 8
+  threshold: 0.5
+  refine_mask: true

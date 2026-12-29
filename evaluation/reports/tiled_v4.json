@@ -1,0 +1,25 @@
+{
+  "checkpoint": "checkpoints/archive_v4_baseline/best.pt",
+  "num_scenes": 6,
+  "overlap": 64,
+  "tile_configs": {
+    "tile_256": {
+      "tile_size": 256,
+      "mean_iou": 0.2699912156012579,
+      "mean_boundary_f1": 0.17205905950875452,
+      "mean_overlap_disagreement": 0.007647494397436579,
+      "mean_latency_ms": 7200.769533325608,
+      "mean_num_tiles": 25.0,
+      "rss_memory_mb": 2376.6015625
+    },
+    "tile_512": {
+      "tile_size": 512,
+      "mean_iou": 0.272140085306119,
+      "mean_boundary_f1": 0.18411310865859096,
+      "mean_overlap_disagreement": 0.004101657231027882,
+      "mean_latency_ms": 9808.469566632994,
+      "mean_num_tiles": 9.0,
+      "rss_memory_mb": 3808.37109375
+    }
+  }
+}

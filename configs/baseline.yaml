@@ -1,0 +1,49 @@
+# TextGeoSeg Baseline Configuration
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"         # Options: resnet34, resnet50, convnext_tiny, swin_t
+    pretrained: true             # Cached locally for resnet34; set false for offline random init
+    freeze_backbone: false
+    out_dim: 256                 # Projected FPN channel dimension across all scales
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    local_files_only: true       # Verified cached locally; set false to download other models
+    freeze: true
+    max_length: 48
+    out_dim: 256
+
+  fusion:
+    strategy: "hybrid"           # Options: film, cross_attention, concat, hybrid
+    embed_dim: 256
+    num_heads: 8
+    dropout: 0.1
+
+  decoder:
+    embed_dim: 256
+    num_classes: 1
+
+training:
+  image_size: 256
+  batch_size: 4
+  num_epochs: 10
+  learning_rate: 3.0e-4
+  weight_decay: 1.0e-4
+  grad_accum_steps: 1
+  use_amp: false                 # Automatically enabled on CUDA if true
+  early_stopping_patience: 5
+  checkpoint_dir: "checkpoints"
+  loss:
+    bce_weight: 1.0
+    dice_weight: 1.0
+    focal_weight: 0.0
+    contrastive_weight: 0.1
+
+inference:
+  tile_size: 256
+  tile_overlap: 64
+  batch_size: 4
+  threshold: 0.5
+  refine_mask: true

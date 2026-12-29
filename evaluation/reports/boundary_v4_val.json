@@ -1,0 +1,20 @@
+{
+  "num_samples": 151,
+  "boundary_f1_by_tolerance": {
+    "1px": 0.35599841907690805,
+    "2px": 0.4567595348067006,
+    "4px": 0.5534466796398747
+  },
+  "boundary_iou_by_tolerance": {
+    "1px": 0.2187809579241338,
+    "2px": 0.2946580896864197,
+    "4px": 0.3734704224520898
+  },
+  "thin_structures": {
+    "count": 103,
+    "boundary_f1_2px": 0.5071165003466929,
+    "boundary_iou_2px": 0.3324059079484261
+  },
+  "checkpoint": "checkpoints/archive_v4_baseline/best.pt",
+  "split": "val"
+}

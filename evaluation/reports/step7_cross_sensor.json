@@ -1,0 +1,46 @@
+{
+  "num_paired_samples": 24,
+  "modes": {
+    "optical_only": {
+      "iou": 0.6301071697719287,
+      "miou": 0.7561250256864861,
+      "dice": 0.7304591425168888,
+      "precision": 0.8565565989671212,
+      "recall": 0.7050335972259899,
+      "f1": 0.7304590972583901,
+      "pixel_accuracy": 0.8979485829671224,
+      "boundary_f1": 0.4337103346216691,
+      "boundary_iou": 0.25420506124822245,
+      "mean_alpha_optical": 1.0,
+      "mean_alpha_sar": 0.0
+    },
+    "optical_sar": {
+      "iou": 0.7250928052417963,
+      "miou": 0.8212109357615646,
+      "dice": 0.8123241201641019,
+      "precision": 0.9536358567252868,
+      "recall": 0.7473831490910108,
+      "f1": 0.8123240730900498,
+      "pixel_accuracy": 0.9282849629720052,
+      "boundary_f1": 0.6060323092515584,
+      "boundary_iou": 0.375910112171088,
+      "mean_alpha_optical": 0.6633126735687256,
+      "mean_alpha_sar": 0.3366873065630595
+    },
+    "sar_only": {
+      "iou": 0.6955763473038109,
+      "miou": 0.7998308285263317,
+      "dice": 0.7893567367417157,
+      "precision": 0.9363687620359826,
+      "recall": 0.7167436580087546,
+      "f1": 0.7893566896107919,
+      "pixel_accuracy": 0.9165827433268229,
+      "boundary_f1": 0.5286665961071307,
+      "boundary_iou": 0.3337407336963898,
+      "mean_alpha_optical": 0.0,
+      "mean_alpha_sar": 1.0
+    }
+  },
+  "checkpoint": "checkpoints/textgeoseg_optical_sar/best.pt",
+  "split": "val"
+}

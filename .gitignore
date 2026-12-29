@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Large model weights (>100 MB GitHub limit; training configs & curves are tracked)
+checkpoints/*.pt
+checkpoints/**/*.pt
+
+# Raw imagery datasets, local GeoTIFFs, runtime DB/uploads/exports, and machine-local manifests
+data/
+!data/.gitkeep
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Logs, OS & editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,54 @@
+# TextGeoSeg High-Precision Road Segmentation Configuration
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"
+    pretrained: true
+    freeze_backbone: true
+    unfreeze_top_stages: true
+    unfreeze_layer2: true        # Fine-tune stride-8 features for crisp road curbs
+    out_dim: 128
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    local_files_only: true
+    freeze: true
+    max_length: 32
+    out_dim: 128
+
+  fusion:
+    strategy: "hybrid"
+    embed_dim: 128
+    num_heads: 4
+    dropout: 0.1
+
+  decoder:
+    embed_dim: 128
+    num_classes: 1
+
+training:
+  image_size: 256
+  native_crop_prob: 0.85         # 85% 1:1 native-resolution crops for exact road borders
+  batch_size: 8
+  num_epochs: 6
+  learning_rate: 2.5e-4
+  backbone_lr_mult: 0.25         # Gentle backbone fine-tuning (6.25e-5) + full head LR (2.5e-4)
+  weight_decay: 1.0e-4
+  grad_accum_steps: 1
+  use_amp: false
+  early_stopping_patience: 6
+  checkpoint_dir: "checkpoints/textgeoseg_v4_roads"
+  loss:
+    bce_weight: 1.4              # Stronger BCE reduces false-positive alley/roof speckles
+    dice_weight: 1.0
+    focal_weight: 0.6
+    boundary_weight: 1.5         # Heavy Sobel + boundary-band supervision for sharp road curbs
+    contrastive_weight: 0.1
+
+inference:
+  tile_size: 256
+  tile_overlap: 64
+  batch_size: 8
+  threshold: 0.5
+  refine_mask: true

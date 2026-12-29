@@ -1,0 +1,20 @@
+{
+  "num_samples": 151,
+  "boundary_f1_by_tolerance": {
+    "1px": 0.425829388369874,
+    "2px": 0.5204911799158107,
+    "4px": 0.599892548653588
+  },
+  "boundary_iou_by_tolerance": {
+    "1px": 0.27375261544280144,
+    "2px": 0.35073372501737343,
+    "4px": 0.42330135295840404
+  },
+  "thin_structures": {
+    "count": 103,
+    "boundary_f1_2px": 0.59730536256441,
+    "boundary_iou_2px": 0.40987932981276876
+  },
+  "checkpoint": "checkpoints/textgeoseg_unified/best.pt",
+  "split": "val"
+}

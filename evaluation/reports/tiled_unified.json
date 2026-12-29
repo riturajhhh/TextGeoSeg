@@ -1,0 +1,25 @@
+{
+  "checkpoint": "checkpoints/textgeoseg_unified/best.pt",
+  "num_scenes": 6,
+  "overlap": 64,
+  "tile_configs": {
+    "tile_256": {
+      "tile_size": 256,
+      "mean_iou": 0.32984876867046187,
+      "mean_boundary_f1": 0.19084903195042136,
+      "mean_overlap_disagreement": 0.003918946856477608,
+      "mean_latency_ms": 7149.846583333329,
+      "mean_num_tiles": 25.0,
+      "rss_memory_mb": 2554.16015625
+    },
+    "tile_512": {
+      "tile_size": 512,
+      "mean_iou": 0.34132398639616784,
+      "mean_boundary_f1": 0.18560782844496562,
+      "mean_overlap_disagreement": 0.002181405550800264,
+      "mean_latency_ms": 9715.36376666677,
+      "mean_num_tiles": 9.0,
+      "rss_memory_mb": 4187.03515625
+    }
+  }
+}

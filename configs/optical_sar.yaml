@@ -1,0 +1,62 @@
+# Contribution B: Optical-SAR Sensor Adaptation Config
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"
+    pretrained: true
+    freeze_backbone: true
+    unfreeze_top_stages: true
+    unfreeze_layer2: false
+    out_dim: 128
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    encoder_type: "auto"
+    local_files_only: true
+    freeze: true
+    max_length: 32
+    out_dim: 128
+
+  fusion:
+    strategy: "hybrid"
+    embed_dim: 128
+    num_heads: 4
+    dropout: 0.1
+
+  sensor_adaptation:
+    enabled: true
+    sar_is_db: false
+
+  decoder:
+    embed_dim: 128
+    num_classes: 1
+
+training:
+  image_size: 256
+  paired_sensor: true
+  strict_resume: false
+  batch_size: 8
+  num_epochs: 3
+  learning_rate: 3.0e-4
+  backbone_lr_mult: 0.25
+  weight_decay: 1.0e-4
+  grad_accum_steps: 1
+  grad_clip_norm: 1.0
+  use_amp: false
+  early_stopping_patience: 5
+  checkpoint_dir: "checkpoints/textgeoseg_optical_sar"
+  loss:
+    bce_weight: 1.2
+    dice_weight: 1.0
+    focal_weight: 0.5
+    boundary_weight: 1.2
+    contrastive_weight: 0.1
+    sensor_align_weight: 0.25
+
+inference:
+  tile_size: 256
+  tile_overlap: 64
+  batch_size: 8
+  threshold: 0.5
+  refine_mask: true

@@ -1,0 +1,76 @@
+# Unified Road-Boundary & Thin-Structure Topology Refinement Config
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"
+    pretrained: true
+    freeze_backbone: true
+    unfreeze_top_stages: true
+    unfreeze_layer2: true
+    out_dim: 128
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    encoder_type: "auto"
+    local_files_only: true
+    freeze: true
+    max_length: 32
+    out_dim: 128
+
+  fusion:
+    strategy: "hybrid"
+    embed_dim: 128
+    num_heads: 4
+    dropout: 0.1
+
+  spatial_spectral:
+    enabled: true
+    use_spectral_adapter: true
+    num_extra_bands: 3
+
+  global_context:
+    enabled: true
+    grid_size: 8
+    context_weight: 1.0
+
+  sensor_adaptation:
+    enabled: true
+    sar_is_db: false
+
+  decoder:
+    embed_dim: 128
+    num_classes: 1
+
+training:
+  image_size: 256
+  native_crop_prob: 0.95
+  paired_sensor: true
+  strict_resume: true
+  batch_size: 8
+  num_epochs: 2
+  learning_rate: 1.5e-4
+  backbone_lr_mult: 0.25
+  weight_decay: 1.0e-4
+  grad_accum_steps: 1
+  grad_clip_norm: 1.0
+  use_amp: false
+  early_stopping_patience: 4
+  checkpoint_dir: "checkpoints/textgeoseg_unified"
+  loss:
+    bce_weight: 1.4
+    dice_weight: 1.0
+    focal_weight: 0.5
+    boundary_weight: 1.8
+    contrastive_weight: 0.15
+    spatial_weight: 0.25
+    sensor_align_weight: 0.2
+    cldice_weight: 0.45
+    overlap_weight: 0.15
+
+inference:
+  tile_size: 256
+  tile_overlap: 64
+  batch_size: 8
+  threshold: 0.5
+  refine_mask: true
