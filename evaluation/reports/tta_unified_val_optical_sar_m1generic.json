@@ -1,0 +1,94 @@
+{
+  "num_samples": 24,
+  "method": {
+    "prompt_mode": "feat",
+    "views_mode": "none",
+    "sensor_mode": "optical_sar",
+    "template_set": "generic",
+    "query_transform": "none",
+    "threshold": 0.5,
+    "extra_trainable_params": 0
+  },
+  "overall": {
+    "overall": {
+      "iou": 0.7317168476853251,
+      "miou": 0.8241521621055066,
+      "dice": 0.8201694972594303,
+      "precision": 0.9449286949558932,
+      "recall": 0.7525366681195372,
+      "f1": 0.8201694494390498,
+      "pixel_accuracy": 0.9284776051839193,
+      "boundary_f1": 0.5515674091767968,
+      "boundary_iou": 0.3422738484865771
+    },
+    "by_category": {
+      "water": {
+        "iou": 0.7317168476853251,
+        "miou": 0.8241521621055066,
+        "dice": 0.8201694972594303,
+        "precision": 0.9449286949558932,
+        "recall": 0.7525366681195372,
+        "f1": 0.8201694494390498,
+        "pixel_accuracy": 0.9284776051839193,
+        "boundary_f1": 0.5515674091767968,
+        "boundary_iou": 0.3422738484865771
+      }
+    }
+  },
+  "by_query_length": {
+    "long_query": {
+      "iou": 0.7317168476853251,
+      "miou": 0.8241521621055066,
+      "dice": 0.8201694972594303,
+      "precision": 0.9449286949558932,
+      "recall": 0.7525366681195372,
+      "f1": 0.8201694494390498,
+      "pixel_accuracy": 0.9284776051839193,
+      "boundary_f1": 0.5515674091767968,
+      "boundary_iou": 0.3422738484865771
+    }
+  },
+  "by_object_size": {
+    "large_object": {
+      "iou": 0.7052374008549769,
+      "miou": 0.8062802215713784,
+      "dice": 0.8007758053597339,
+      "precision": 0.9450698985678644,
+      "recall": 0.7214462076815883,
+      "f1": 0.8007757578419605,
+      "pixel_accuracy": 0.9204733712332589,
+      "boundary_f1": 0.5284948444374562,
+      "boundary_iou": 0.3264467068504063
+    },
+    "medium_object": {
+      "iou": 0.9170729754977621,
+      "miou": 0.9492557458444036,
+      "dice": 0.9559253405573037,
+      "precision": 0.9439402696720934,
+      "recall": 0.9701698911851794,
+      "f1": 0.9559252906186746,
+      "pixel_accuracy": 0.9845072428385416,
+      "boundary_f1": 0.7130753623521814,
+      "boundary_iou": 0.45306383993977223
+    }
+  },
+  "by_category": {
+    "water": {
+      "iou": 0.7317168476853251,
+      "miou": 0.8241521621055066,
+      "dice": 0.8201694972594303,
+      "precision": 0.9449286949558932,
+      "recall": 0.7525366681195372,
+      "f1": 0.8201694494390498,
+      "pixel_accuracy": 0.9284776051839193,
+      "boundary_f1": 0.5515674091767968,
+      "boundary_iou": 0.3422738484865771
+    }
+  },
+  "mean_inference_ms_per_image": 654.7307875007391,
+  "total_wall_time_s": 20.042037400067784,
+  "split": "val",
+  "subset": "paired",
+  "manifest": "data\\unified_tta_manifest.jsonl",
+  "checkpoint": "checkpoints\\tta_unified\\last.pt"
+}
