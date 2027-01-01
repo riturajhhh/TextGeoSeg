@@ -72,8 +72,10 @@ class BoundaryLoss(nn.Module):
         self.register_buffer("sobel_y", sobel_y)
 
     def _gradient_mag(self, x: torch.Tensor) -> torch.Tensor:
-        gx = F.conv2d(x, self.sobel_x, padding=1)
-        gy = F.conv2d(x, self.sobel_y, padding=1)
+        sx = self.sobel_x.to(device=x.device, dtype=x.dtype)
+        sy = self.sobel_y.to(device=x.device, dtype=x.dtype)
+        gx = F.conv2d(x, sx, padding=1)
+        gy = F.conv2d(x, sy, padding=1)
         return torch.sqrt(gx * gx + gy * gy + 1e-6)
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:

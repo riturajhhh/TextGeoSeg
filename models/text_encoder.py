@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_TORCH", "1")
@@ -51,20 +51,22 @@ class TextEncoder(nn.Module):
         )
         self.is_clip = is_clip
 
+        allow_online_fallback = os.environ.get("HF_HUB_OFFLINE", "0") != "1"
+
+        def _load_hf(cls: Any):
+            try:
+                return cls.from_pretrained(model_name, local_files_only=local_files_only)
+            except OSError:
+                if local_files_only and allow_online_fallback:
+                    return cls.from_pretrained(model_name, local_files_only=False)
+                raise
+
         if is_clip:
-            self.tokenizer = CLIPTokenizer.from_pretrained(
-                model_name, local_files_only=local_files_only
-            )
-            self.encoder = CLIPTextModel.from_pretrained(
-                model_name, local_files_only=local_files_only
-            )
+            self.tokenizer = _load_hf(CLIPTokenizer)
+            self.encoder = _load_hf(CLIPTextModel)
         else:
-            self.tokenizer = AutoTokenizer.from_pretrained(
-                model_name, local_files_only=local_files_only
-            )
-            self.encoder = AutoModel.from_pretrained(
-                model_name, local_files_only=local_files_only
-            )
+            self.tokenizer = _load_hf(AutoTokenizer)
+            self.encoder = _load_hf(AutoModel)
         hidden_size = int(self.encoder.config.hidden_size)
 
         self.token_proj = nn.Sequential(

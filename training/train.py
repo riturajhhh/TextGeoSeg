@@ -170,9 +170,9 @@ def train_textgeoseg(
         spatial_weight=float(lcfg.get("spatial_weight", 0.0)),
         sensor_align_weight=float(lcfg.get("sensor_align_weight", 0.0)),
         cldice_weight=float(lcfg.get("cldice_weight", 0.0)),
-    )
+    ).to(device)
     overlap_weight = float(lcfg.get("overlap_weight", 0.0))
-    overlap_criterion = OverlapConsistencyLoss() if overlap_weight > 0.0 else None
+    overlap_criterion = OverlapConsistencyLoss().to(device) if overlap_weight > 0.0 else None
     global_context_weight = float(
         cfg.get("model", {}).get("global_context", {}).get("context_weight", 1.0)
     )
