@@ -1,0 +1,483 @@
+{
+  "num_samples": 24,
+  "method": {
+    "prompt_mode": "none",
+    "views_mode": "none",
+    "sensor_mode": "optical_sar",
+    "template_set": "generic",
+    "query_transform": "none",
+    "threshold": 0.5,
+    "extra_trainable_params": 0,
+    "gate_adapt": {
+      "steps": 5,
+      "lr": 0.05,
+      "objective": "consistency",
+      "batches": 3,
+      "trainable_params": 3,
+      "per_batch": [
+        {
+          "bias": [
+            -0.14483091235160828,
+            0.14483091235160828
+          ],
+          "scale": 1.1419521570205688,
+          "step_losses": [
+            0.000761966104619205,
+            0.0007527568377554417,
+            0.0007511129369959235,
+            0.000753041123971343,
+            0.0007547579007223248
+          ]
+        },
+        {
+          "bias": [
+            0.24651771783828735,
+            -0.24651768803596497
+          ],
+          "scale": 0.7829270958900452,
+          "step_losses": [
+            0.0014579634880647063,
+            0.0014266836224123836,
+            0.001401921734213829,
+            0.0013752584345638752,
+            0.0013410593383014202
+          ]
+        },
+        {
+          "bias": [
+            0.19054262340068817,
+            -0.19054262340068817
+          ],
+          "scale": 0.823853611946106,
+          "step_losses": [
+            0.0010714818490669131,
+            0.0010269067715853453,
+            0.000998858013190329,
+            0.0009974886197596788,
+            0.0010084237437695265
+          ]
+        }
+      ]
+    }
+  },
+  "overall": {
+    "overall": {
+      "iou": 0.7346961174487582,
+      "miou": 0.8268488796097148,
+      "dice": 0.8234107633848505,
+      "precision": 0.9634124093658573,
+      "recall": 0.7516770516979673,
+      "f1": 0.8234107159261304,
+      "pixel_accuracy": 0.9306971232096354,
+      "boundary_f1": 0.5492901601025214,
+      "boundary_iou": 0.34059857140592587
+    },
+    "by_category": {
+      "water": {
+        "iou": 0.7346961174487582,
+        "miou": 0.8268488796097148,
+        "dice": 0.8234107633848505,
+        "precision": 0.9634124093658573,
+        "recall": 0.7516770516979673,
+        "f1": 0.8234107159261304,
+        "pixel_accuracy": 0.9306971232096354,
+        "boundary_f1": 0.5492901601025214,
+        "boundary_iou": 0.34059857140592587
+      }
+    }
+  },
+  "by_query_length": {
+    "long_query": {
+      "iou": 0.7346961174487582,
+      "miou": 0.8268488796097148,
+      "dice": 0.8234107633848505,
+      "precision": 0.9634124093658573,
+      "recall": 0.7516770516979673,
+      "f1": 0.8234107159261304,
+      "pixel_accuracy": 0.9306971232096354,
+      "boundary_f1": 0.5492901601025214,
+      "boundary_iou": 0.34059857140592587
+    }
+  },
+  "by_object_size": {
+    "large_object": {
+      "iou": 0.708125459551908,
+      "miou": 0.8090638567919475,
+      "dice": 0.8042250627751356,
+      "precision": 0.9660332040451879,
+      "recall": 0.7200505196937178,
+      "f1": 0.8042250156689095,
+      "pixel_accuracy": 0.9229409354073661,
+      "boundary_f1": 0.5246737735778345,
+      "boundary_iou": 0.3226595637125974
+    },
+    "medium_object": {
+      "iou": 0.920690722726709,
+      "miou": 0.9513440393340827,
+      "dice": 0.9577106676528556,
+      "precision": 0.9450668466105423,
+      "recall": 0.9730627757277152,
+      "f1": 0.9577106177266762,
+      "pixel_accuracy": 0.9849904378255209,
+      "boundary_f1": 0.7216048657753298,
+      "boundary_iou": 0.4661716252592254
+    }
+  },
+  "by_category": {
+    "water": {
+      "iou": 0.7346961174487582,
+      "miou": 0.8268488796097148,
+      "dice": 0.8234107633848505,
+      "precision": 0.9634124093658573,
+      "recall": 0.7516770516979673,
+      "f1": 0.8234107159261304,
+      "pixel_accuracy": 0.9306971232096354,
+      "boundary_f1": 0.5492901601025214,
+      "boundary_iou": 0.34059857140592587
+    }
+  },
+  "mean_inference_ms_per_image": 6558.5481958308565,
+  "total_wall_time_s": 160.34341219998896,
+  "per_sample": [
+    {
+      "iou": 0.964258637496132,
+      "miou": 0.9752154281132597,
+      "dice": 0.9818041464491017,
+      "precision": 0.9949153489411917,
+      "recall": 0.9690340136056107,
+      "f1": 0.9818040964578377,
+      "pixel_accuracy": 0.98992919921875,
+      "boundary_f1": 0.8608048003789773,
+      "boundary_iou": 0.5902048975512244,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.8761745983637659,
+      "miou": 0.9126582949697057,
+      "dice": 0.9340011309477502,
+      "precision": 0.947135601551269,
+      "recall": 0.9212259640926314,
+      "f1": 0.9340010809575461,
+      "pixel_accuracy": 0.9626007080078125,
+      "boundary_f1": 0.48326935752781974,
+      "boundary_iou": 0.2872834158415842,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.9258810101303618,
+      "miou": 0.9530559987197081,
+      "dice": 0.9615142423233637,
+      "precision": 0.9933414970152048,
+      "recall": 0.9316631971866222,
+      "f1": 0.9615141923748387,
+      "pixel_accuracy": 0.9841461181640625,
+      "boundary_f1": 0.5126086348799158,
+      "boundary_iou": 0.3105392156862745,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.5140576188847421,
+      "miou": 0.6682108138290535,
+      "dice": 0.679046309033605,
+      "precision": 0.9136335595319147,
+      "recall": 0.5403137541067373,
+      "f1": 0.6790462623310201,
+      "pixel_accuracy": 0.8504638671875,
+      "boundary_f1": 0.5052028126539571,
+      "boundary_iou": 0.27931806440502843,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.9818866756116117,
+      "miou": 0.9871698746051432,
+      "dice": 0.9908605650306188,
+      "precision": 0.9932139687842918,
+      "recall": 0.9885182876143572,
+      "f1": 0.9908605150309258,
+      "pixel_accuracy": 0.9946441650390625,
+      "boundary_f1": 0.7352236209008753,
+      "boundary_iou": 0.4876994680851064,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.9599694423226893,
+      "miou": 0.9750385252013767,
+      "dice": 0.9795759276583272,
+      "precision": 0.9961947042968432,
+      "recall": 0.9635025302870457,
+      "f1": 0.9795758776723242,
+      "pixel_accuracy": 0.99200439453125,
+      "boundary_f1": 0.6740409374745425,
+      "boundary_iou": 0.3893740902474527,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.8833042153837598,
+      "miou": 0.9132244155185603,
+      "dice": 0.9380366784806783,
+      "precision": 0.9487561949672869,
+      "recall": 0.9275566845426307,
+      "f1": 0.9380366284872111,
+      "pixel_accuracy": 0.9602508544921875,
+      "boundary_f1": 0.5371993344865961,
+      "boundary_iou": 0.30790050264209307,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.8376210894089438,
+      "miou": 0.9002152403598425,
+      "dice": 0.91163634792416,
+      "precision": 0.8565280935380275,
+      "recall": 0.9743234506329147,
+      "f1": 0.9116362981315207,
+      "pixel_accuracy": 0.9687957763671875,
+      "boundary_f1": 0.6837072070169218,
+      "boundary_iou": 0.43910948662568533,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.947221093503331,
+      "miou": 0.9604922237424481,
+      "dice": 0.972895267685379,
+      "precision": 0.9970061303046286,
+      "recall": 0.9499230281628637,
+      "f1": 0.9728952177146858,
+      "pixel_accuracy": 0.9821624755859375,
+      "boundary_f1": 0.4365060307726408,
+      "boundary_iou": 0.24470134874759153,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.9600162096449186,
+      "miou": 0.969966263818298,
+      "dice": 0.9796002756719973,
+      "precision": 0.9998593134496349,
+      "recall": 0.9601459065119331,
+      "f1": 0.9796002256925739,
+      "pixel_accuracy": 0.9864501953125,
+      "boundary_f1": 0.5223877283725885,
+      "boundary_iou": 0.2820181112548512,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.9644816364484939,
+      "miou": 0.978778352441029,
+      "dice": 0.9819197273760795,
+      "precision": 0.9824777419967562,
+      "recall": 0.9813623462631849,
+      "f1": 0.9819196773761838,
+      "pixel_accuracy": 0.994171142578125,
+      "boundary_f1": 0.8070664528345248,
+      "boundary_iou": 0.5700312989045383,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.9462829736213373,
+      "miou": 0.9590881480020406,
+      "dice": 0.9724001971415108,
+      "precision": 0.9997236169330705,
+      "recall": 0.9465305944439507,
+      "f1": 0.9724001471789243,
+      "pixel_accuracy": 0.981201171875,
+      "boundary_f1": 0.5358376893771596,
+      "boundary_iou": 0.29950445986124874,
+      "region_id": "s1s2_scene_8",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.3917867695869759,
+      "miou": 0.6104752713432016,
+      "dice": 0.5629982668996404,
+      "precision": 0.9400954999285184,
+      "recall": 0.40181829427050636,
+      "f1": 0.5629982249466611,
+      "pixel_accuracy": 0.846099853515625,
+      "boundary_f1": 0.19523795249086773,
+      "boundary_iou": 0.08873568779229156,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.23398328691243256,
+      "miou": 0.5072961045439885,
+      "dice": 0.37923250564620065,
+      "precision": 0.8075338434410921,
+      "recall": 0.24780252860175914,
+      "f1": 0.37923246971431196,
+      "pixel_accuracy": 0.7943878173828125,
+      "boundary_f1": 0.3393168722748107,
+      "boundary_iou": 0.18659524265034116,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.4246936274545055,
+      "miou": 0.6322427270453658,
+      "dice": 0.5961894112098568,
+      "precision": 0.9672062517448059,
+      "recall": 0.43089835250586944,
+      "f1": 0.5961893685689067,
+      "pixel_accuracy": 0.8567352294921875,
+      "boundary_f1": 0.35113140576491036,
+      "boundary_iou": 0.20673151750972762,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.5343257874044395,
+      "miou": 0.7005841777832515,
+      "dice": 0.6964958704205898,
+      "precision": 0.9675838253317636,
+      "recall": 0.5440651425020729,
+      "f1": 0.6964958243465709,
+      "pixel_accuracy": 0.884490966796875,
+      "boundary_f1": 0.5411937227694273,
+      "boundary_iou": 0.35481403960714863,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.4862723075035176,
+      "miou": 0.671846127255164,
+      "dice": 0.654351568077357,
+      "precision": 0.9589024240192088,
+      "recall": 0.4966224827969881,
+      "f1": 0.6543515231224133,
+      "pixel_accuracy": 0.8743743896484375,
+      "boundary_f1": 0.4242518496161377,
+      "boundary_iou": 0.26005628207250453,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.46320641967182735,
+      "miou": 0.649438636774747,
+      "dice": 0.6331388564775062,
+      "precision": 0.9703147353365483,
+      "recall": 0.4698649116760774,
+      "f1": 0.6331388125164445,
+      "pixel_accuracy": 0.8560791015625,
+      "boundary_f1": 0.4761791246701647,
+      "boundary_iou": 0.27693944027122247,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.7858293075698175,
+      "miou": 0.8617443373007914,
+      "dice": 0.8800721370608473,
+      "precision": 0.9878542510122441,
+      "recall": 0.7934959349606927,
+      "f1": 0.8800720876565028,
+      "pixel_accuracy": 0.9492645263671875,
+      "boundary_f1": 0.6525919513668729,
+      "boundary_iou": 0.4189682443119601,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.8804557306434618,
+      "miou": 0.9191391306458536,
+      "dice": 0.9364280331576897,
+      "precision": 0.9845344488813809,
+      "recall": 0.892803770548955,
+      "f1": 0.9364279832772592,
+      "pixel_accuracy": 0.9678192138671875,
+      "boundary_f1": 0.8123392146987485,
+      "boundary_iou": 0.563256484149856,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.8452864230952685,
+      "miou": 0.8997407734538934,
+      "dice": 0.9161574187243211,
+      "precision": 0.9861674936100875,
+      "recall": 0.8554287577446663,
+      "f1": 0.9161573689766103,
+      "pixel_accuracy": 0.9633636474609375,
+      "boundary_f1": 0.7687999730103572,
+      "boundary_iou": 0.5175612988734261,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    },
+    {
+      "iou": 0.6502318291670461,
+      "miou": 0.7769322480908697,
+      "dice": 0.7880490700443686,
+      "precision": 0.9741708247727798,
+      "recall": 0.6616386470884336,
+      "f1": 0.7880490218703414,
+      "pixel_accuracy": 0.91827392578125,
+      "boundary_f1": 0.22624711839272935,
+      "boundary_iou": 0.1283650098926794,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment surface water and river channels"
+    },
+    {
+      "iou": 0.7986237603737528,
+      "miou": 0.8715175489269185,
+      "dice": 0.8880387082259179,
+      "precision": 0.9813479234022934,
+      "recall": 0.8109330045224624,
+      "f1": 0.8880386586783765,
+      "pixel_accuracy": 0.9544525146484375,
+      "boundary_f1": 0.6803292642284391,
+      "boundary_iou": 0.42200466804979253,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Segment all rivers and water bodies in this satellite image"
+    },
+    {
+      "iou": 0.37685636856706306,
+      "miou": 0.5903024481486427,
+      "dice": 0.5474156595695492,
+      "precision": 0.9734005319897326,
+      "recall": 0.380777656082252,
+      "f1": 0.5474156191471367,
+      "pixel_accuracy": 0.8245697021484375,
+      "boundary_f1": 0.42149078650052874,
+      "boundary_iou": 0.2626534387085926,
+      "region_id": "s1s2_scene_9",
+      "category": "water",
+      "query": "Highlight water regions across the scene"
+    }
+  ],
+  "split": "val",
+  "subset": "paired",
+  "manifest": "data\\unified_tta_manifest.jsonl",
+  "checkpoint": "checkpoints\\tta_unified\\last.pt"
+}
