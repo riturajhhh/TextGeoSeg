@@ -27,6 +27,11 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from adaptation.prompt_bank import (
+    REGISTER_TEMPLATES,
+    encode_prompt_bank,
+    ensemble_text_features,
+)
 from backend.db import GeoSegDatabase
 from backend.schemas import (
     ModelInfo,
@@ -88,7 +93,9 @@ MODEL_SPECS: Dict[ModelVariant, Dict[str, Any]] = {
     "multi_sensor": {
         "label": "TextGeoSeg Unified Multi-Sensor (A+B+C)",
         "candidates": [
+            ROOT_DIR / "checkpoints" / "textgeoseg_edge_prompt" / "best.pt",
             ROOT_DIR / "checkpoints" / "textgeoseg_unified" / "best.pt",
+            ROOT_DIR / "checkpoints" / "tta_unified" / "last.pt",
             ROOT_DIR / "checkpoints" / "textgeoseg_optical_sar" / "best.pt",
         ],
     },
@@ -546,6 +553,7 @@ def _run_multimodal_inference(
     device: torch.device,
     tile_size: int = 256,
     overlap: int = 64,
+    use_prompt_ensemble: bool = True,
 ) -> Tuple[np.ndarray, int, float, Optional[float], Optional[float]]:
     """Run native-resolution tiled inference for multispectral, SAR-only, or paired Optical+SAR inputs."""
     from inference.tiled_inference import _tile_starts
@@ -593,7 +601,13 @@ def _run_multimodal_inference(
     xs = _tile_starts(w, tile_size, overlap)
     coords = [(y, x) for y in ys for x in xs]
 
-    base_text = model.encode_text([query], device=device)
+    base_text = (
+        ensemble_text_features(
+            encode_prompt_bank(model, [query], device=device, templates=REGISTER_TEMPLATES)
+        )
+        if use_prompt_ensemble
+        else model.encode_text([query], device=device)
+    )
     global_ctx = None
     if use_opt and getattr(model, "use_global_local", False):
         g_tensor = image_to_tensor(loaded.image, size=(256, 256)).unsqueeze(0).to(device)
@@ -744,7 +758,13 @@ def run_segmentation(req: SegmentRequest) -> SegmentResponse:
             continue
         color = QUERY_PALETTE[idx % len(QUERY_PALETTE)]
         sar_key = req.sar_image_id or ("embedded" if sar_pair is not None else "none")
-        cache_key = (req.image_id, q, active_variant, req.sensor_mode, sar_key)
+        cache_key = (
+            req.image_id,
+            q,
+            active_variant,
+            req.sensor_mode,
+            f"{sar_key}|pe={int(req.prompt_ensemble)}|ft={int(req.flip_tta)}",
+        )
 
         t0 = time.perf_counter()
         if cache_key in _PROB_CACHE:
@@ -762,6 +782,8 @@ def run_segmentation(req: SegmentRequest) -> SegmentResponse:
                         batch_size=batch_size,
                         threshold=req.threshold,
                         refine_mask=req.refine_mask,
+                        use_prompt_ensemble=req.prompt_ensemble,
+                        use_flip_tta=req.flip_tta,
                     )
                     prob_map = pred.prob_map
                     num_tiles = pred.num_tiles
@@ -778,6 +800,8 @@ def run_segmentation(req: SegmentRequest) -> SegmentResponse:
                         batch_size=batch_size,
                         threshold=req.threshold,
                         refine_mask=req.refine_mask,
+                        use_prompt_ensemble=req.prompt_ensemble,
+                        use_flip_tta=req.flip_tta,
                     )
                     prob_map = pred.prob_map
                     num_tiles = pred.num_tiles
@@ -794,6 +818,7 @@ def run_segmentation(req: SegmentRequest) -> SegmentResponse:
                     device=_MODEL_STATE["device"],
                     tile_size=tile_size,
                     overlap=overlap,
+                    use_prompt_ensemble=req.prompt_ensemble,
                 )
             _PROB_CACHE[cache_key] = (prob_map, num_tiles, overlap_disagree, a_opt, a_sar)
 

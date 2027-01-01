@@ -33,6 +33,7 @@ from datasets.triplet_dataset import (
 from models.global_context.overlap_consistency import OverlapConsistencyLoss
 from models.textgeoseg import TextGeoSeg
 from preprocessing.augmentation import JointSegAugmentor
+from preprocessing.prompt_augmentation import QueryPromptAugmentor
 from training.losses import TextGeoSegLoss
 from training.validation import evaluate_model
 
@@ -124,6 +125,14 @@ def train_textgeoseg(
             native_crop_prob=native_crop_prob,
             seed=seed,
         )
+        prompt_aug = (
+            QueryPromptAugmentor(
+                prob=float(tcfg.get("prompt_augment_prob", 0.75)),
+                seed=seed,
+            )
+            if bool(tcfg.get("prompt_augment", False))
+            else None
+        )
         use_ms = bool(tcfg.get("multispectral", False))
         use_paired = bool(tcfg.get("paired_sensor", False))
         ds_cls = (
@@ -131,17 +140,33 @@ def train_textgeoseg(
             if use_paired
             else (MultispectralTripletDataset if use_ms else GeoTextTripletDataset)
         )
-        train_ds = ds_cls(train_rec, image_size=image_size, augmentor=aug)
+        train_ds = ds_cls(
+            train_rec, image_size=image_size, augmentor=aug, prompt_augmentor=prompt_aug
+        )
         val_ds = ds_cls(val_rec, image_size=image_size, augmentor=None)
 
+    num_workers = int(tcfg.get("num_workers", 0))
     print(
         f"Training on {device} | train={len(train_ds)} val={len(val_ds)} "
-        f"batch_size={batch_size} image_size={image_size}",
+        f"batch_size={batch_size} image_size={image_size} "
+        f"prompt_augment={bool(tcfg.get('prompt_augment', False))}",
         flush=True,
     )
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0)
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=(device.type == "cuda"),
+    )
+    val_loader = DataLoader(
+        val_ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=(device.type == "cuda"),
+    )
 
     model = TextGeoSeg.from_config(cfg).to(device)
     if resume_from:
@@ -170,6 +195,7 @@ def train_textgeoseg(
         spatial_weight=float(lcfg.get("spatial_weight", 0.0)),
         sensor_align_weight=float(lcfg.get("sensor_align_weight", 0.0)),
         cldice_weight=float(lcfg.get("cldice_weight", 0.0)),
+        edge_weight=float(lcfg.get("edge_weight", 0.0)),
     ).to(device)
     overlap_weight = float(lcfg.get("overlap_weight", 0.0))
     overlap_criterion = OverlapConsistencyLoss().to(device) if overlap_weight > 0.0 else None
@@ -178,15 +204,25 @@ def train_textgeoseg(
     )
 
     backbone_lr_mult = float(tcfg.get("backbone_lr_mult", 0.25))
+    text_lr_mult = float(tcfg.get("text_lr_mult", 0.05))
     backbone_params = [
         p for n, p in model.named_parameters() if p.requires_grad and n.startswith("image_encoder.backbone.")
     ]
+    text_backbone_params = [
+        p for n, p in model.named_parameters() if p.requires_grad and n.startswith("text_encoder.encoder.")
+    ]
     head_params = [
-        p for n, p in model.named_parameters() if p.requires_grad and not n.startswith("image_encoder.backbone.")
+        p
+        for n, p in model.named_parameters()
+        if p.requires_grad
+        and not n.startswith("image_encoder.backbone.")
+        and not n.startswith("text_encoder.encoder.")
     ]
     param_groups = []
     if backbone_params:
         param_groups.append({"params": backbone_params, "lr": lr * backbone_lr_mult})
+    if text_backbone_params:
+        param_groups.append({"params": text_backbone_params, "lr": lr * text_lr_mult})
     if head_params:
         param_groups.append({"params": head_params, "lr": lr})
     optimizer = torch.optim.AdamW(param_groups, lr=lr, weight_decay=weight_decay)
@@ -263,6 +299,7 @@ def train_textgeoseg(
                     opt_sensor_embedding=out.opt_sensor_embedding,
                     sar_sensor_embedding=out.sar_sensor_embedding,
                     pair_valid_mask=pair_valid,
+                    edge_logits=out.edge_logits,
                 )
                 if (
                     overlap_criterion is not None

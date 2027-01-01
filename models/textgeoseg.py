@@ -36,6 +36,7 @@ class TextGeoSegOutput:
     opt_sensor_embedding: Optional[torch.Tensor] = None  # (B, D)
     sar_sensor_embedding: Optional[torch.Tensor] = None  # (B, D)
     modality_weights: Optional[tuple[torch.Tensor, torch.Tensor]] = None
+    edge_logits: Optional[torch.Tensor] = None  # (B, 1, H, W)
 
 
 class TextGeoSeg(nn.Module):
@@ -71,6 +72,9 @@ class TextGeoSeg(nn.Module):
         global_grid_size: int = 8,
         use_sensor_adaptation: bool = False,
         sar_is_db: bool = False,
+        use_boundary_head: bool = False,
+        text_unfreeze_top_layers: int = 0,
+        text_use_mlp_proj: bool = False,
     ) -> None:
         super().__init__()
         self.embed_dim = embed_dim
@@ -78,6 +82,7 @@ class TextGeoSeg(nn.Module):
         self.use_spatial_spectral = use_spatial_spectral
         self.use_global_local = use_global_local
         self.use_sensor_adaptation = use_sensor_adaptation
+        self.use_boundary_head = bool(use_boundary_head)
 
         self.image_encoder = ImageEncoder(
             backbone=backbone,
@@ -93,6 +98,8 @@ class TextGeoSeg(nn.Module):
             max_length=text_max_length,
             local_files_only=text_local_files_only,
             encoder_type=text_encoder_type,
+            unfreeze_top_layers=text_unfreeze_top_layers,
+            use_mlp_proj=text_use_mlp_proj,
         )
         self.fusion = MultiScaleFeatureFusion(
             strategy=fusion_strategy,
@@ -105,6 +112,7 @@ class TextGeoSeg(nn.Module):
             embed_dim=embed_dim,
             num_classes=num_classes,
             dropout=dropout,
+            use_boundary_head=self.use_boundary_head,
         )
         if self.use_spatial_spectral:
             self.spatial_spectral_branch = SpatialSpectralBranch(
@@ -177,6 +185,9 @@ class TextGeoSeg(nn.Module):
             global_grid_size=int(gcfg.get("grid_size", 8)),
             use_sensor_adaptation=bool(bcfg.get("enabled", False)),
             sar_is_db=bool(bcfg.get("sar_is_db", False)),
+            use_boundary_head=bool(dcfg.get("use_boundary_head", False)),
+            text_unfreeze_top_layers=int(tcfg.get("unfreeze_top_layers", 0)),
+            text_use_mlp_proj=bool(tcfg.get("use_mlp_proj", False)),
         )
 
     def encode_text(
@@ -284,6 +295,7 @@ class TextGeoSeg(nn.Module):
         )
         logits = decoded["logits"]
         pixel_emb = decoded["pixel_embeddings"]
+        edge_logits = decoded.get("edge_logits")
         sim_logits: Optional[torch.Tensor] = None
         if self.use_spatial_spectral and self.alignment_head is not None:
             pixel_emb, sim_logits = self.alignment_head(fused_feats[0], text_feats)
@@ -304,6 +316,7 @@ class TextGeoSeg(nn.Module):
             opt_sensor_embedding=opt_sensor_emb,
             sar_sensor_embedding=sar_sensor_emb,
             modality_weights=modality_weights,
+            edge_logits=edge_logits,
         )
 
     def forward(

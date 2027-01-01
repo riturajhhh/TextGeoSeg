@@ -50,10 +50,12 @@ class TextConditionedDecoder(nn.Module):
         embed_dim: int = 256,
         num_classes: int = 1,
         dropout: float = 0.1,
+        use_boundary_head: bool = False,
     ) -> None:
         super().__init__()
         self.embed_dim = embed_dim
         self.num_classes = num_classes
+        self.use_boundary_head = bool(use_boundary_head)
 
         # Top-down lateral fusion & residual blocks (strides 32 -> 4)
         self.stage5 = ResidualDecoderBlock(embed_dim, dropout=dropout)
@@ -92,6 +94,22 @@ class TextConditionedDecoder(nn.Module):
 
         self.mask_head = nn.Conv2d(s1_dim, num_classes, kernel_size=1)
         self.pixel_proj = nn.Conv2d(embed_dim, embed_dim, kernel_size=1)
+
+        if self.use_boundary_head:
+            self.edge_branch = ResidualDecoderBlock(s1_dim, dropout=0.0)
+            self.edge_head = nn.Conv2d(s1_dim, 1, kernel_size=1)
+            self.edge_fuse = nn.Sequential(
+                nn.Conv2d(s1_dim * 2, s1_dim, kernel_size=3, padding=1, bias=False),
+                _group_norm(s1_dim),
+                nn.SiLU(inplace=True),
+                nn.Conv2d(s1_dim, s1_dim, kernel_size=3, padding=1, bias=False),
+                _group_norm(s1_dim),
+                nn.SiLU(inplace=True),
+            )
+        else:
+            self.edge_branch = None
+            self.edge_head = None
+            self.edge_fuse = None
 
     def forward(
         self,
@@ -132,13 +150,32 @@ class TextConditionedDecoder(nn.Module):
             d_s2 = F.silu(self.no_skip_s2(F.interpolate(d2_gated, scale_factor=2, mode="bilinear", align_corners=False)))
             d_s1 = F.silu(self.no_skip_s1(F.interpolate(d_s2, scale_factor=2, mode="bilinear", align_corners=False)))
 
+        edge_logits: Optional[torch.Tensor] = None
+        if (
+            self.use_boundary_head
+            and self.edge_branch is not None
+            and self.edge_head is not None
+            and self.edge_fuse is not None
+        ):
+            edge_feat = self.edge_branch(d_s1)
+            edge_logits = self.edge_head(edge_feat)
+            edge_prob = torch.sigmoid(edge_logits)
+            d_s1 = d_s1 + self.edge_fuse(torch.cat([d_s1, d_s1 * edge_prob], dim=1))
+
         logits = self.mask_head(d_s1)
         if logits.shape[-2:] != target_size:
             logits = F.interpolate(
                 logits, size=target_size, mode="bilinear", align_corners=False
             )
+            if edge_logits is not None:
+                edge_logits = F.interpolate(
+                    edge_logits, size=target_size, mode="bilinear", align_corners=False
+                )
 
-        return {
+        out: Dict[str, torch.Tensor] = {
             "logits": logits,
             "pixel_embeddings": pixel_emb,
         }
+        if edge_logits is not None:
+            out["edge_logits"] = edge_logits
+        return out

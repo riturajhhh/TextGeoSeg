@@ -10,6 +10,11 @@ import cv2
 import numpy as np
 import torch
 
+from adaptation.prompt_bank import (
+    REGISTER_TEMPLATES,
+    encode_prompt_bank,
+    ensemble_text_features,
+)
 from inference.mask_refinement import refine_segmentation_mask
 from models.global_context.overlap_consistency import confidence_weighted_tile_window
 from models.text_encoder import TextFeatures
@@ -57,6 +62,8 @@ def run_global_local_tiled_inference(
     refine_mask: bool = True,
     use_confidence_weighting: bool = True,
     global_context_weight: float = 1.0,
+    use_prompt_ensemble: bool = False,
+    use_flip_tta: bool = False,
 ) -> TiledInferenceResult:
     """Run global-scene + local-tile segmentation with overlap consistency tracking."""
     t0 = time.perf_counter()
@@ -77,7 +84,12 @@ def run_global_local_tiled_inference(
     xs = _tile_starts(w, tile_size, overlap)
     coords: List[Tuple[int, int]] = [(y, x) for y in ys for x in xs]
 
-    base_text_feats = model.encode_text([query], device=device)
+    if use_prompt_ensemble:
+        base_text_feats = ensemble_text_features(
+            encode_prompt_bank(model, [query], device=device, templates=REGISTER_TEMPLATES)
+        )
+    else:
+        base_text_feats = model.encode_text([query], device=device)
 
     # Encode full scene once if model supports feature-space global context
     global_ctx = None
@@ -119,10 +131,32 @@ def run_global_local_tiled_inference(
                 tile_coords=tile_boxes,
                 global_context_weight=global_context_weight,
             )
+            probs_t = out.probs.squeeze(1)
+            if use_flip_tta:
+                p_h = model.forward_with_text_features(
+                    torch.flip(tiles, dims=[-1]),
+                    tiled_text,
+                    global_ctx=global_ctx,
+                    tile_coords=tile_boxes,
+                    global_context_weight=global_context_weight,
+                ).probs.squeeze(1)
+                p_v = model.forward_with_text_features(
+                    torch.flip(tiles, dims=[-2]),
+                    tiled_text,
+                    global_ctx=global_ctx,
+                    tile_coords=tile_boxes,
+                    global_context_weight=global_context_weight,
+                ).probs.squeeze(1)
+                probs_t = (probs_t + torch.flip(p_h, dims=[-1]) + torch.flip(p_v, dims=[-2])) / 3.0
         else:
             out = model.forward_with_text_features(tiles, tiled_text)
+            probs_t = out.probs.squeeze(1)
+            if use_flip_tta:
+                p_h = model.forward_with_text_features(torch.flip(tiles, dims=[-1]), tiled_text).probs.squeeze(1)
+                p_v = model.forward_with_text_features(torch.flip(tiles, dims=[-2]), tiled_text).probs.squeeze(1)
+                probs_t = (probs_t + torch.flip(p_h, dims=[-1]) + torch.flip(p_v, dims=[-2])) / 3.0
 
-        tile_probs = out.probs.squeeze(1).cpu().numpy()
+        tile_probs = probs_t.cpu().numpy()
         for idx, (y, x) in enumerate(batch_coords):
             tp = tile_probs[idx]
             if use_confidence_weighting:

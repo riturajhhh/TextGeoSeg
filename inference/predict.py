@@ -10,6 +10,11 @@ import cv2
 import numpy as np
 import torch
 
+from adaptation.prompt_bank import (
+    REGISTER_TEMPLATES,
+    encode_prompt_bank,
+    ensemble_text_features,
+)
 from inference.mask_refinement import refine_segmentation_mask
 from models.textgeoseg import TextGeoSeg
 from preprocessing.image_loader import image_to_tensor
@@ -60,6 +65,8 @@ def predict_large_image(
     threshold: float = 0.5,
     refine_mask: bool = True,
     global_context_weight: float = 0.15,
+    use_prompt_ensemble: bool = False,
+    use_flip_tta: bool = False,
 ) -> PredictionResult:
     """Segment a high-resolution satellite image using overlapping tile batching + global context."""
     t0 = time.perf_counter()
@@ -88,8 +95,13 @@ def predict_large_image(
     weight_acc = np.zeros((h, w), dtype=np.float32)
     blend_win = _cosine_blend_window(tile_size)
 
-    # Encode natural-language query once and reuse across all tile batches
-    base_text_feats = model.encode_text([query], device=device)
+    # Encode natural-language query once (optionally via canonical prompt bank)
+    if use_prompt_ensemble:
+        base_text_feats = ensemble_text_features(
+            encode_prompt_bank(model, [query], device=device, templates=REGISTER_TEMPLATES)
+        )
+    else:
+        base_text_feats = model.encode_text([query], device=device)
 
     for start in range(0, len(coords), batch_size):
         batch_coords = coords[start : start + batch_size]
@@ -110,7 +122,12 @@ def predict_large_image(
             sentence_embedding=base_text_feats.sentence_embedding.expand(cur_b, -1),
         )
         out = model.forward_with_text_features(tiles, tiled_text)
-        tile_probs = out.probs.squeeze(1).cpu().numpy()
+        tile_probs_t = out.probs.squeeze(1)
+        if use_flip_tta:
+            p_h = model.forward_with_text_features(torch.flip(tiles, dims=[-1]), tiled_text).probs.squeeze(1)
+            p_v = model.forward_with_text_features(torch.flip(tiles, dims=[-2]), tiled_text).probs.squeeze(1)
+            tile_probs_t = (tile_probs_t + torch.flip(p_h, dims=[-1]) + torch.flip(p_v, dims=[-2])) / 3.0
+        tile_probs = tile_probs_t.cpu().numpy()
 
         for idx, (y, x) in enumerate(batch_coords):
             prob_acc[y : y + tile_size, x : x + tile_size] += tile_probs[idx] * blend_win

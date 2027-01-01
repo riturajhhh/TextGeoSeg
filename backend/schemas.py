@@ -45,6 +45,8 @@ class SegmentRequest(BaseModel):
     threshold: float = Field(0.5, ge=0.05, le=0.95)
     opacity: float = Field(0.45, ge=0.0, le=1.0)
     refine_mask: bool = True
+    prompt_ensemble: bool = True
+    flip_tta: bool = False
 
 
 class QueryMaskResult(BaseModel):

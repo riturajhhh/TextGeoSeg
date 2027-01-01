@@ -15,6 +15,7 @@ from torch.utils.data import Dataset
 
 from preprocessing.augmentation import JointSegAugmentor
 from preprocessing.image_loader import image_to_tensor, load_satellite_image
+from preprocessing.prompt_augmentation import QueryPromptAugmentor
 
 
 @dataclass
@@ -128,10 +129,12 @@ class GeoTextTripletDataset(Dataset):
         records: Sequence[TripletRecord],
         image_size: int = 256,
         augmentor: Optional[JointSegAugmentor] = None,
+        prompt_augmentor: Optional[QueryPromptAugmentor] = None,
     ) -> None:
         self.records = list(records)
         self.image_size = image_size
         self.augmentor = augmentor
+        self.prompt_augmentor = prompt_augmentor
 
     def __len__(self) -> int:
         return len(self.records)
@@ -166,11 +169,16 @@ class GeoTextTripletDataset(Dataset):
 
         img_tensor = image_to_tensor(image)
         mask_tensor = torch.from_numpy(mask).unsqueeze(0).float()
+        query = (
+            self.prompt_augmentor(rec.query, rec.category)
+            if self.prompt_augmentor is not None
+            else rec.query
+        )
 
         return {
             "image": img_tensor,
             "mask": mask_tensor,
-            "query": rec.query,
+            "query": query,
             "region_id": rec.region_id,
             "category": rec.category,
         }

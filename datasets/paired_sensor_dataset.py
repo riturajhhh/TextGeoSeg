@@ -16,6 +16,7 @@ from datasets.sar_dataset import SARTripletDataset
 from datasets.triplet_dataset import TripletRecord
 from preprocessing.augmentation import JointSegAugmentor
 from preprocessing.image_loader import image_to_tensor
+from preprocessing.prompt_augmentation import QueryPromptAugmentor
 
 
 class PairedSensorTripletDataset(Dataset):
@@ -27,11 +28,13 @@ class PairedSensorTripletDataset(Dataset):
         image_size: int = 256,
         augmentor: Optional[JointSegAugmentor] = None,
         num_extra_bands: int = 3,
+        prompt_augmentor: Optional[QueryPromptAugmentor] = None,
     ) -> None:
         self.records = list(records)
         self.image_size = image_size
         self.augmentor = augmentor
         self.num_extra_bands = num_extra_bands
+        self.prompt_augmentor = prompt_augmentor
 
     def __len__(self) -> int:
         return len(self.records)
@@ -71,17 +74,48 @@ class PairedSensorTripletDataset(Dataset):
             with Image.open(rec.mask_path) as m_img:
                 mask = (np.array(m_img.convert("L"), dtype=np.uint8) > 0).astype(np.uint8)
 
-        # Resize consistently
-        if image.shape[:2] != (s, s):
-            image = cv2.resize(image, (s, s), interpolation=cv2.INTER_LINEAR)
-            extra = cv2.resize(extra, (s, s), interpolation=cv2.INTER_LINEAR)
-        if sar.shape[:2] != (s, s):
-            sar = cv2.resize(sar, (s, s), interpolation=cv2.INTER_LINEAR)
-        if mask.shape[:2] != (s, s):
-            mask = cv2.resize(mask, (s, s), interpolation=cv2.INTER_NEAREST)
-
+        # Synchronized native-resolution cropping & geometric/photometric augmentations
         if self.augmentor is not None:
             rng = self.augmentor.rng
+            h, w = image.shape[:2]
+            if sar.shape[:2] != (h, w):
+                sar = cv2.resize(sar, (w, h), interpolation=cv2.INTER_LINEAR)
+            if mask.shape[:2] != (h, w):
+                mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
+
+            if self.augmentor.native_crop and h > s and w > s and rng.random() < self.augmentor.native_crop_prob:
+                crop_size = s
+                if rng.random() < 0.35 and min(h, w) >= int(s * 1.6):
+                    crop_size = int(rng.integers(s, min(h, w) + 1))
+                if rng.random() < self.augmentor.fg_crop_prob:
+                    ys, xs = np.where(mask > 0)
+                    if len(ys) > 0:
+                        sel = int(rng.integers(0, len(ys)))
+                        cy, cx = int(ys[sel]), int(xs[sel])
+                        jitter = crop_size // 4
+                        cy += int(rng.integers(-jitter, jitter + 1))
+                        cx += int(rng.integers(-jitter, jitter + 1))
+                        y0 = int(np.clip(cy - crop_size // 2, 0, h - crop_size))
+                        x0 = int(np.clip(cx - crop_size // 2, 0, w - crop_size))
+                    else:
+                        y0 = int(rng.integers(0, h - crop_size + 1))
+                        x0 = int(rng.integers(0, w - crop_size + 1))
+                else:
+                    y0 = int(rng.integers(0, h - crop_size + 1))
+                    x0 = int(rng.integers(0, w - crop_size + 1))
+                image = np.ascontiguousarray(image[y0 : y0 + crop_size, x0 : x0 + crop_size])
+                extra = np.ascontiguousarray(extra[y0 : y0 + crop_size, x0 : x0 + crop_size])
+                sar = np.ascontiguousarray(sar[y0 : y0 + crop_size, x0 : x0 + crop_size])
+                mask = np.ascontiguousarray(mask[y0 : y0 + crop_size, x0 : x0 + crop_size])
+
+            if image.shape[:2] != (s, s):
+                image = cv2.resize(image, (s, s), interpolation=cv2.INTER_LINEAR)
+                extra = cv2.resize(extra, (s, s), interpolation=cv2.INTER_LINEAR)
+            if sar.shape[:2] != (s, s):
+                sar = cv2.resize(sar, (s, s), interpolation=cv2.INTER_LINEAR)
+            if mask.shape[:2] != (s, s):
+                mask = cv2.resize(mask, (s, s), interpolation=cv2.INTER_NEAREST)
+
             if rng.random() < self.augmentor.hflip_prob:
                 image = np.ascontiguousarray(image[:, ::-1])
                 extra = np.ascontiguousarray(extra[:, ::-1])
@@ -92,10 +126,35 @@ class PairedSensorTripletDataset(Dataset):
                 extra = np.ascontiguousarray(extra[::-1, :])
                 sar = np.ascontiguousarray(sar[::-1, :])
                 mask = np.ascontiguousarray(mask[::-1, :])
+            if rng.random() < self.augmentor.rot90_prob:
+                k = int(rng.integers(1, 4))
+                image = np.ascontiguousarray(np.rot90(image, k=k))
+                extra = np.ascontiguousarray(np.rot90(extra, k=k))
+                sar = np.ascontiguousarray(np.rot90(sar, k=k))
+                mask = np.ascontiguousarray(np.rot90(mask, k=k))
+            if has_optical and self.augmentor.brightness_jitter > 0:
+                alpha = float(
+                    rng.uniform(1.0 - self.augmentor.brightness_jitter, 1.0 + self.augmentor.brightness_jitter)
+                )
+                beta = float(rng.uniform(-12.0, 12.0))
+                image = np.clip(image.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
+        else:
+            if image.shape[:2] != (s, s):
+                image = cv2.resize(image, (s, s), interpolation=cv2.INTER_LINEAR)
+                extra = cv2.resize(extra, (s, s), interpolation=cv2.INTER_LINEAR)
+            if sar.shape[:2] != (s, s):
+                sar = cv2.resize(sar, (s, s), interpolation=cv2.INTER_LINEAR)
+            if mask.shape[:2] != (s, s):
+                mask = cv2.resize(mask, (s, s), interpolation=cv2.INTER_NEAREST)
 
         rgb_01 = torch.from_numpy(
             np.transpose(image.astype(np.float32) / 255.0, (2, 0, 1)).copy()
         ).float()
+        query = (
+            self.prompt_augmentor(rec.query, rec.category)
+            if self.prompt_augmentor is not None
+            else rec.query
+        )
 
         return {
             "image": image_to_tensor(image),
@@ -107,7 +166,7 @@ class PairedSensorTripletDataset(Dataset):
             "has_optical": torch.tensor(float(has_optical), dtype=torch.float32),
             "has_sar": torch.tensor(float(has_sar), dtype=torch.float32),
             "mask": torch.from_numpy(mask).unsqueeze(0).float(),
-            "query": rec.query,
+            "query": query,
             "region_id": rec.region_id,
             "category": rec.category,
         }

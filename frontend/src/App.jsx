@@ -52,6 +52,8 @@ export default function App() {
   const [threshold, setThreshold] = useState(0.5);
   const [opacity, setOpacity] = useState(0.45);
   const [refineMask, setRefineMask] = useState(true);
+  const [promptEnsemble, setPromptEnsemble] = useState(true);
+  const [flipTta, setFlipTta] = useState(false);
 
   const [segResult, setSegResult] = useState(null);
   const [selectedIdx, setSelectedIdx] = useState(-1); // -1 = combined overlay
@@ -219,6 +221,8 @@ export default function App() {
           threshold: overrideParams.threshold ?? threshold,
           opacity: overrideParams.opacity ?? opacity,
           refine_mask: overrideParams.refineMask ?? refineMask,
+          prompt_ensemble: overrideParams.promptEnsemble ?? promptEnsemble,
+          flip_tta: overrideParams.flipTta ?? flipTta,
         }),
       });
       if (!res.ok) {
@@ -557,6 +561,26 @@ export default function App() {
                   checked={refineMask}
                   onChange={(e) => setRefineMask(e.target.checked)}
                   className="h-4 w-4 accent-emerald-500"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between text-xs text-slate-300">
+                <span>Prompt-Invariant Query Ensembling</span>
+                <input
+                  type="checkbox"
+                  checked={promptEnsemble}
+                  onChange={(e) => setPromptEnsemble(e.target.checked)}
+                  className="h-4 w-4 accent-cyan-500"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between text-xs text-slate-300">
+                <span>Multi-View Boundary TTA (3x Flip Avg)</span>
+                <input
+                  type="checkbox"
+                  checked={flipTta}
+                  onChange={(e) => setFlipTta(e.target.checked)}
+                  className="h-4 w-4 accent-violet-500"
                 />
               </label>
             </div>

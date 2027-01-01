@@ -33,15 +33,18 @@ def refine_segmentation_mask(
     threshold: float = 0.5,
     min_region_area: int = 12,
     guided_radius: int = 2,
-    guided_eps: float = 2e-3,
+    guided_eps: float = 1e-3,
     preserve_thin_structures: bool = True,
+    fill_small_holes_area: int = 20,
 ) -> np.ndarray:
     """Refine predicted probability map by snapping boundaries to RGB edges without diluting thin roads.
 
-    1. Applies an RGB-guided linear filter to snap broad contours cleanly to visual edges.
+    1. Applies a sharp RGB-guided linear filter (`guided_eps=1e-3`) to snap object
+       contours tightly onto visual luminance boundaries in the satellite image.
     2. Computes morphological white top-hat (`prob - opening`) to protect narrow 1-4px
        linear roads/streams from box-filter attenuation.
-    3. Removes small isolated speckle components while preserving thin elongated filaments.
+    3. Removes small isolated speckle components while preserving thin elongated filaments,
+       and optionally fills tiny interior pinholes.
     """
     prob_f = np.clip(prob_map.astype(np.float32), 0.0, 1.0)
     if image_rgb.shape[:2] == prob_f.shape[:2]:
@@ -49,7 +52,7 @@ def refine_segmentation_mask(
         prob_aligned = _guided_filter_gray(
             guide, prob_f, radius=guided_radius, eps=guided_eps
         )
-        prob_blended = np.clip(0.5 * prob_aligned + 0.5 * prob_f, 0.0, 1.0)
+        prob_blended = np.clip(0.70 * prob_aligned + 0.30 * prob_f, 0.0, 1.0)
     else:
         prob_blended = prob_f
 
@@ -80,5 +83,19 @@ def refine_segmentation_mask(
             if area >= min_region_area or (preserve_thin_structures and area >= 8 and span >= 7 and aspect >= 2.8):
                 cleaned[labels == label_idx] = 1
         binary = cleaned
+
+    if fill_small_holes_area > 0:
+        inv = (1 - binary).astype(np.uint8)
+        n_inv, lbl_inv, st_inv, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
+        h_img, w_img = binary.shape
+        for lid in range(1, n_inv):
+            area = int(st_inv[lid, cv2.CC_STAT_AREA])
+            x0 = int(st_inv[lid, cv2.CC_STAT_LEFT])
+            y0 = int(st_inv[lid, cv2.CC_STAT_TOP])
+            bw = int(st_inv[lid, cv2.CC_STAT_WIDTH])
+            bh = int(st_inv[lid, cv2.CC_STAT_HEIGHT])
+            touches_border = x0 == 0 or y0 == 0 or (x0 + bw) >= w_img or (y0 + bh) >= h_img
+            if not touches_border and area <= fill_small_holes_area:
+                binary[lbl_inv == lid] = 1
 
     return binary

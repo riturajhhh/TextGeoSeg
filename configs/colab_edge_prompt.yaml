@@ -1,0 +1,84 @@
+# Colab High-Accuracy Edge-Sharp & Prompt-Invariant Unified Config
+seed: 42
+
+model:
+  image_encoder:
+    backbone: "resnet34"
+    pretrained: true
+    freeze_backbone: true
+    unfreeze_top_stages: true
+    unfreeze_layer2: true
+    out_dim: 128
+
+  text_encoder:
+    model_name: "sentence-transformers/all-MiniLM-L6-v2"
+    encoder_type: "auto"
+    local_files_only: false
+    freeze: true
+    unfreeze_top_layers: 2
+    use_mlp_proj: true
+    max_length: 64
+    out_dim: 128
+
+  fusion:
+    strategy: "hybrid"
+    embed_dim: 128
+    num_heads: 4
+    dropout: 0.1
+
+  spatial_spectral:
+    enabled: true
+    use_spectral_adapter: true
+    num_extra_bands: 3
+
+  global_context:
+    enabled: true
+    grid_size: 8
+    context_weight: 1.0
+
+  sensor_adaptation:
+    enabled: true
+    sar_is_db: false
+
+  decoder:
+    embed_dim: 128
+    num_classes: 1
+    use_boundary_head: true
+
+training:
+  image_size: 384
+  native_crop_prob: 0.90
+  paired_sensor: true
+  strict_resume: false
+  prompt_augment: true
+  prompt_augment_prob: 0.80
+  num_workers: 2
+  batch_size: 8
+  grad_accum_steps: 2
+  num_epochs: 15
+  learning_rate: 2.0e-4
+  backbone_lr_mult: 0.25
+  text_lr_mult: 0.08
+  weight_decay: 1.0e-4
+  grad_clip_norm: 1.0
+  use_amp: true
+  early_stopping_patience: 6
+  checkpoint_dir: "checkpoints/textgeoseg_edge_prompt"
+  loss:
+    bce_weight: 1.2
+    dice_weight: 1.0
+    focal_weight: 0.4
+    boundary_weight: 2.2
+    edge_weight: 1.5
+    contrastive_weight: 0.25
+    spatial_weight: 0.30
+    sensor_align_weight: 0.20
+    cldice_weight: 0.50
+    overlap_weight: 0.15
+
+inference:
+  tile_size: 384
+  tile_overlap: 96
+  batch_size: 8
+  threshold: 0.5
+  refine_mask: true

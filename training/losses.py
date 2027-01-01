@@ -79,20 +79,53 @@ class BoundaryLoss(nn.Module):
         return torch.sqrt(gx * gx + gy * gy + 1e-6)
 
     def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        probs = torch.sigmoid(logits)
-        # 1. Spatial gradient magnitude matching
-        grad_loss = F.l1_loss(self._gradient_mag(probs), self._gradient_mag(targets))
+        logits_f = logits.float()
+        targets_f = targets.float()
+        probs = torch.sigmoid(logits_f)
+        # 1. Multi-scale spatial gradient magnitude matching (1x and 2x downsampled)
+        grad_loss = F.l1_loss(self._gradient_mag(probs), self._gradient_mag(targets_f))
+        if probs.shape[-2] >= 16 and probs.shape[-1] >= 16:
+            probs_half = F.avg_pool2d(probs, kernel_size=2, stride=2)
+            targets_half = F.avg_pool2d(targets_f, kernel_size=2, stride=2)
+            grad_loss = 0.75 * grad_loss + 0.25 * F.l1_loss(
+                self._gradient_mag(probs_half), self._gradient_mag(targets_half)
+            )
 
-        # 2. Boundary-band weighted BCE (5x3 morphological edge band around GT contours)
+        # 2. Boundary-band weighted BCE (3x3 morphological edge band around GT contours)
         pad = self.band_width // 2
-        dilated = F.max_pool2d(targets, kernel_size=self.band_width, stride=1, padding=pad)
-        eroded = 1.0 - F.max_pool2d(1.0 - targets, kernel_size=self.band_width, stride=1, padding=pad)
+        dilated = F.max_pool2d(targets_f, kernel_size=self.band_width, stride=1, padding=pad)
+        eroded = 1.0 - F.max_pool2d(1.0 - targets_f, kernel_size=self.band_width, stride=1, padding=pad)
         edge_band = (dilated - eroded).clamp(0.0, 1.0)
-        bce_map = F.binary_cross_entropy_with_logits(logits, targets, reduction="none")
+        bce_map = F.binary_cross_entropy_with_logits(logits_f, targets_f, reduction="none")
         band_denom = edge_band.sum().clamp(min=1.0)
         band_bce = (bce_map * edge_band).sum() / band_denom
 
         return grad_loss + 0.5 * band_bce
+
+
+class EdgeContourLoss(nn.Module):
+    """Direct full-resolution contour supervision for the auxiliary boundary head."""
+
+    def __init__(self, band_width: int = 3) -> None:
+        super().__init__()
+        self.band_width = band_width
+        self.dice = DiceLoss()
+
+    def forward(self, edge_logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        e_logits = edge_logits.float()
+        targets_f = targets.float()
+        pad = self.band_width // 2
+        dilated = F.max_pool2d(targets_f, kernel_size=self.band_width, stride=1, padding=pad)
+        eroded = 1.0 - F.max_pool2d(1.0 - targets_f, kernel_size=self.band_width, stride=1, padding=pad)
+        edge_gt = (dilated - eroded).clamp(0.0, 1.0)
+
+        # Class-balanced BCE so thin 1-3px edges receive strong positive gradient
+        pos_count = edge_gt.sum().clamp(min=1.0)
+        neg_count = (1.0 - edge_gt).sum().clamp(min=1.0)
+        pos_weight = (neg_count / pos_count).clamp(min=1.0, max=15.0)
+        bce = F.binary_cross_entropy_with_logits(e_logits, edge_gt, pos_weight=pos_weight)
+        dice = self.dice(e_logits, edge_gt)
+        return 0.5 * bce + 0.5 * dice
 
 
 class ContrastiveAlignmentLoss(nn.Module):
@@ -215,6 +248,7 @@ class TextGeoSegLoss(nn.Module):
         spatial_weight: float = 0.0,
         sensor_align_weight: float = 0.0,
         cldice_weight: float = 0.0,
+        edge_weight: float = 0.0,
     ) -> None:
         super().__init__()
         self.bce_weight = bce_weight
@@ -225,11 +259,13 @@ class TextGeoSegLoss(nn.Module):
         self.spatial_weight = spatial_weight
         self.sensor_align_weight = sensor_align_weight
         self.cldice_weight = cldice_weight
+        self.edge_weight = edge_weight
 
         self.bce = nn.BCEWithLogitsLoss()
         self.dice = DiceLoss()
         self.focal = FocalLoss()
         self.boundary = BoundaryLoss()
+        self.edge_contour = EdgeContourLoss()
         self.contrastive = ContrastiveAlignmentLoss()
         self.spatial_reg = SpatialAttentionRegularizationLoss()
         self.sensor_align = OpticalSARContrastiveLoss()
@@ -246,7 +282,10 @@ class TextGeoSegLoss(nn.Module):
         opt_sensor_embedding: torch.Tensor | None = None,
         sar_sensor_embedding: torch.Tensor | None = None,
         pair_valid_mask: torch.Tensor | None = None,
+        edge_logits: torch.Tensor | None = None,
     ) -> Dict[str, torch.Tensor]:
+        logits = logits.float()
+        targets = targets.float()
         total = logits.new_zeros(())
         components: Dict[str, torch.Tensor] = {}
 
@@ -274,6 +313,11 @@ class TextGeoSegLoss(nn.Module):
             l_cld = self.cldice(logits, targets)
             total = total + self.cldice_weight * l_cld
             components["cldice"] = l_cld.detach()
+
+        if self.edge_weight > 0 and edge_logits is not None:
+            l_edge = self.edge_contour(edge_logits, targets)
+            total = total + self.edge_weight * l_edge
+            components["edge"] = l_edge.detach()
 
         if (
             self.contrastive_weight > 0

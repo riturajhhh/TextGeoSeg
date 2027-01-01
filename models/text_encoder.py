@@ -39,12 +39,16 @@ class TextEncoder(nn.Module):
         max_length: int = 48,
         local_files_only: bool = True,
         encoder_type: str = "auto",
+        unfreeze_top_layers: int = 0,
+        use_mlp_proj: bool = False,
     ) -> None:
         super().__init__()
         self.model_name = model_name
         self.out_dim = out_dim
         self.max_length = max_length
         self.encoder_type = encoder_type.lower()
+        self.unfreeze_top_layers = int(unfreeze_top_layers)
+        self.use_mlp_proj = bool(use_mlp_proj)
 
         is_clip = self.encoder_type == "clip" or (
             self.encoder_type == "auto" and "clip" in model_name.lower()
@@ -69,22 +73,60 @@ class TextEncoder(nn.Module):
             self.encoder = _load_hf(AutoModel)
         hidden_size = int(self.encoder.config.hidden_size)
 
-        self.token_proj = nn.Sequential(
-            nn.Linear(hidden_size, out_dim),
-            nn.LayerNorm(out_dim),
-        )
-        self.sentence_proj = nn.Sequential(
-            nn.Linear(hidden_size, out_dim),
-            nn.LayerNorm(out_dim),
-        )
+        if self.use_mlp_proj:
+            self.token_proj = nn.Sequential(
+                nn.Linear(hidden_size, hidden_size),
+                nn.GELU(),
+                nn.LayerNorm(hidden_size),
+                nn.Linear(hidden_size, out_dim),
+                nn.LayerNorm(out_dim),
+            )
+            self.sentence_proj = nn.Sequential(
+                nn.Linear(hidden_size, hidden_size),
+                nn.GELU(),
+                nn.LayerNorm(hidden_size),
+                nn.Linear(hidden_size, out_dim),
+                nn.LayerNorm(out_dim),
+            )
+        else:
+            self.token_proj = nn.Sequential(
+                nn.Linear(hidden_size, out_dim),
+                nn.LayerNorm(out_dim),
+            )
+            self.sentence_proj = nn.Sequential(
+                nn.Linear(hidden_size, out_dim),
+                nn.LayerNorm(out_dim),
+            )
 
         if freeze:
             self.set_frozen(True)
+        if self.unfreeze_top_layers > 0:
+            self.unfreeze_last_layers(self.unfreeze_top_layers)
 
     def set_frozen(self, frozen: bool) -> None:
         """Freeze or unfreeze pretrained language backbone weights."""
         for param in self.encoder.parameters():
             param.requires_grad = not frozen
+
+    def unfreeze_last_layers(self, num_layers: int = 2) -> None:
+        """Keep lower embeddings/layers frozen and unfreeze only top transformer blocks."""
+        self.set_frozen(True)
+        if num_layers <= 0:
+            return
+        layers = None
+        if hasattr(self.encoder, "encoder") and hasattr(self.encoder.encoder, "layer"):
+            layers = self.encoder.encoder.layer
+        elif hasattr(self.encoder, "text_model") and hasattr(self.encoder.text_model, "encoder"):
+            layers = self.encoder.text_model.encoder.layers
+        if layers is not None:
+            for layer in layers[-int(num_layers) :]:
+                for param in layer.parameters():
+                    param.requires_grad = True
+            for attr in ("pooler", "final_layer_norm"):
+                mod = getattr(self.encoder, attr, None)
+                if mod is not None:
+                    for param in mod.parameters():
+                        param.requires_grad = True
 
     def tokenize(
         self, queries: Sequence[str], device: Optional[torch.device] = None

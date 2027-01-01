@@ -14,6 +14,7 @@ from torch.utils.data import Dataset
 from datasets.triplet_dataset import TripletRecord
 from preprocessing.augmentation import JointSegAugmentor
 from preprocessing.image_loader import HAS_RASTERIO, image_to_tensor
+from preprocessing.prompt_augmentation import QueryPromptAugmentor
 
 if HAS_RASTERIO:
     import rasterio
@@ -34,11 +35,13 @@ class MultispectralTripletDataset(Dataset):
         image_size: int = 256,
         augmentor: Optional[JointSegAugmentor] = None,
         num_extra_bands: int = 3,
+        prompt_augmentor: Optional[QueryPromptAugmentor] = None,
     ) -> None:
         self.records = list(records)
         self.image_size = image_size
         self.augmentor = augmentor
         self.num_extra_bands = num_extra_bands
+        self.prompt_augmentor = prompt_augmentor
 
     def __len__(self) -> int:
         return len(self.records)
@@ -143,6 +146,11 @@ class MultispectralTripletDataset(Dataset):
         img_tensor = image_to_tensor(image)
         extra_tensor = torch.from_numpy(np.transpose(extra, (2, 0, 1)).copy()).float()
         mask_tensor = torch.from_numpy(mask).unsqueeze(0).float()
+        query = (
+            self.prompt_augmentor(rec.query, rec.category)
+            if self.prompt_augmentor is not None
+            else rec.query
+        )
 
         return {
             "image": img_tensor,
@@ -150,7 +158,7 @@ class MultispectralTripletDataset(Dataset):
             "extra_bands": extra_tensor,
             "band_mask": torch.from_numpy(band_mask).float(),
             "mask": mask_tensor,
-            "query": rec.query,
+            "query": query,
             "region_id": rec.region_id,
             "category": rec.category,
         }
