@@ -21,7 +21,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from datasets.download_loveda_subset import download_loveda_subset
 from datasets.prepare_refsegrs import convert_refsegrs_folder, download_refsegrs
-from datasets.prepare_s1s2_water import prepare_s1s2_water
+from datasets.prepare_s1s2_water import build_s1s2_dataset
 
 NEGATIVE_TEMPLATES: Dict[str, List[str]] = {
     "road": [
@@ -93,9 +93,14 @@ def main() -> None:
     # 1. RefSegRS
     ref_manifest = Path("data/refsegrs_manifest.jsonl")
     if not ref_manifest.exists():
-        print("[1/3] Downloading RefSegRS...", flush=True)
-        ref_root = download_refsegrs("data/refsegrs")
-        convert_refsegrs_folder(ref_root, ref_manifest)
+        ref_dir = Path("data/RefSegRS")
+        if (ref_dir / "images").exists() and (ref_dir / "masks").exists():
+            print("[1/3] Converting existing data/RefSegRS...", flush=True)
+            convert_refsegrs_folder(ref_dir, ref_manifest)
+        else:
+            print("[1/3] Downloading RefSegRS...", flush=True)
+            ref_root = download_refsegrs(ref_dir)
+            convert_refsegrs_folder(ref_root, ref_manifest)
     else:
         print("[1/3] Using existing RefSegRS manifest.", flush=True)
 
@@ -118,7 +123,12 @@ def main() -> None:
     s1s2_manifest = Path("data/s1s2_paired_manifest.jsonl")
     if not s1s2_manifest.exists():
         print("[3/3] Downloading S1S2-Water paired Optical+SAR tiles...", flush=True)
-        prepare_s1s2_water()
+        build_s1s2_dataset(
+            train_scenes=["1", "5", "6", "7"],
+            val_scenes=["8", "9"],
+            out_dir="data/s1s2_water_paired",
+            manifest_out=s1s2_manifest,
+        )
     else:
         print("[3/3] Using existing S1S2 paired manifest.", flush=True)
 
