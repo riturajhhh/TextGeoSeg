@@ -64,18 +64,21 @@ class OpticalSARContrastiveLoss(nn.Module):
         sar_emb: torch.Tensor,
         pair_valid_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        if pair_valid_mask is not None:
-            valid = pair_valid_mask.bool()
-            if valid.sum() < 2:
-                if valid.sum() == 1:
-                    return (1.0 - (opt_emb[valid] * sar_emb[valid]).sum(dim=-1)).mean()
-                return opt_emb.sum() * 0.0
-            opt_emb = opt_emb[valid]
-            sar_emb = sar_emb[valid]
+        with torch.amp.autocast("cuda", enabled=False):
+            opt_emb = opt_emb.float()
+            sar_emb = sar_emb.float()
+            if pair_valid_mask is not None:
+                valid = pair_valid_mask.bool()
+                if valid.sum() < 2:
+                    if valid.sum() == 1:
+                        return (1.0 - (opt_emb[valid] * sar_emb[valid]).sum(dim=-1)).mean()
+                    return opt_emb.sum() * 0.0
+                opt_emb = opt_emb[valid]
+                sar_emb = sar_emb[valid]
 
-        if opt_emb.shape[0] < 2:
-            return (1.0 - (opt_emb * sar_emb).sum(dim=-1)).mean()
+            if opt_emb.shape[0] < 2:
+                return (1.0 - (opt_emb * sar_emb).sum(dim=-1)).mean()
 
-        logits = (F.normalize(opt_emb, dim=-1) @ F.normalize(sar_emb, dim=-1).T) / self.temperature
-        labels = torch.arange(logits.shape[0], device=logits.device)
-        return 0.5 * (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels))
+            logits = (F.normalize(opt_emb, dim=-1) @ F.normalize(sar_emb, dim=-1).T) / self.temperature
+            labels = torch.arange(logits.shape[0], device=logits.device)
+            return 0.5 * (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels))

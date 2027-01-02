@@ -53,8 +53,8 @@ training:
   prompt_augment: true
   prompt_augment_prob: 0.80
   num_workers: 2
-  batch_size: 8
-  grad_accum_steps: 2
+  batch_size: 4
+  grad_accum_steps: 4
   num_epochs: 15
   learning_rate: 2.0e-4
   backbone_lr_mult: 0.25

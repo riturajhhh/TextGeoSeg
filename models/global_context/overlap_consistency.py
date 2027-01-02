@@ -28,4 +28,6 @@ class OverlapConsistencyLoss(nn.Module):
         prob_tile_b: torch.Tensor,
     ) -> torch.Tensor:
         """Compute L1 + symmetric MSE consistency over already-cropped overlapping regions."""
-        return F.l1_loss(prob_tile_a, prob_tile_b) + F.mse_loss(prob_tile_a, prob_tile_b)
+        a = prob_tile_a.float()
+        b = prob_tile_b.float()
+        return F.l1_loss(a, b) + F.mse_loss(a, b)

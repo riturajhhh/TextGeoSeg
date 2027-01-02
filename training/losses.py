@@ -141,29 +141,33 @@ class ContrastiveAlignmentLoss(nn.Module):
         text_embedding: torch.Tensor,
         targets: torch.Tensor,
     ) -> torch.Tensor:
-        h, w = pixel_embeddings.shape[-2:]
-        mask_ds = F.interpolate(targets, size=(h, w), mode="nearest")
+        with torch.amp.autocast("cuda", enabled=False):
+            pixel_embeddings = pixel_embeddings.float()
+            text_embedding = text_embedding.float()
+            targets = targets.float()
+            h, w = pixel_embeddings.shape[-2:]
+            mask_ds = F.interpolate(targets, size=(h, w), mode="nearest")
 
-        fg_weights = mask_ds.squeeze(1)
-        fg_sum = fg_weights.sum(dim=(-2, -1))
-        valid = fg_sum > 0.5
-        if not valid.any():
-            return pixel_embeddings.sum() * 0.0
+            fg_weights = mask_ds.squeeze(1)
+            fg_sum = fg_weights.sum(dim=(-2, -1))
+            valid = fg_sum > 0.5
+            if not valid.any():
+                return pixel_embeddings.sum() * 0.0
 
-        vis_masked = pixel_embeddings[valid] * fg_weights[valid].unsqueeze(1)
-        fg_proto = vis_masked.sum(dim=(-2, -1)) / fg_sum[valid].unsqueeze(-1)
-        fg_proto = F.normalize(fg_proto, dim=-1)
-        txt_valid = F.normalize(text_embedding[valid], dim=-1)
+            vis_masked = pixel_embeddings[valid] * fg_weights[valid].unsqueeze(1)
+            fg_proto = vis_masked.sum(dim=(-2, -1)) / fg_sum[valid].unsqueeze(-1)
+            fg_proto = F.normalize(fg_proto, dim=-1)
+            txt_valid = F.normalize(text_embedding[valid], dim=-1)
 
-        if fg_proto.shape[0] >= 2:
-            logits = (fg_proto @ txt_valid.T) / self.temperature
-            labels = torch.arange(fg_proto.shape[0], device=logits.device)
-            loss_v2t = F.cross_entropy(logits, labels)
-            loss_t2v = F.cross_entropy(logits.T, labels)
-            return 0.5 * (loss_v2t + loss_t2v)
+            if fg_proto.shape[0] >= 2:
+                logits = (fg_proto @ txt_valid.T) / self.temperature
+                labels = torch.arange(fg_proto.shape[0], device=logits.device)
+                loss_v2t = F.cross_entropy(logits, labels)
+                loss_t2v = F.cross_entropy(logits.T, labels)
+                return 0.5 * (loss_v2t + loss_t2v)
 
-        pos_sim = (fg_proto * txt_valid).sum(dim=-1)
-        return (1.0 - pos_sim).mean()
+            pos_sim = (fg_proto * txt_valid).sum(dim=-1)
+            return (1.0 - pos_sim).mean()
 
 
 class SpatialAttentionRegularizationLoss(nn.Module):
@@ -172,20 +176,23 @@ class SpatialAttentionRegularizationLoss(nn.Module):
     def forward(
         self, spatial_attn_map: torch.Tensor, targets: torch.Tensor
     ) -> torch.Tensor:
-        h, w = spatial_attn_map.shape[-2:]
-        target_ds = F.interpolate(targets, size=(h, w), mode="bilinear", align_corners=False)
-        target_ds = (target_ds > 0.25).float()
-        attn_clamped = spatial_attn_map.clamp(1e-5, 1.0 - 1e-5)
-        bce = -(
-            target_ds * torch.log(attn_clamped)
-            + (1.0 - target_ds) * torch.log(1.0 - attn_clamped)
-        ).mean()
-        # Mild sparsity/sharpness entropy penalty so attention concentrates cleanly
-        entropy = -(
-            attn_clamped * torch.log(attn_clamped)
-            + (1.0 - attn_clamped) * torch.log(1.0 - attn_clamped)
-        ).mean()
-        return bce + 0.1 * entropy
+        with torch.amp.autocast("cuda", enabled=False):
+            spatial_attn_map = spatial_attn_map.float()
+            targets = targets.float()
+            h, w = spatial_attn_map.shape[-2:]
+            target_ds = F.interpolate(targets, size=(h, w), mode="bilinear", align_corners=False)
+            target_ds = (target_ds > 0.25).float()
+            attn_clamped = spatial_attn_map.clamp(1e-5, 1.0 - 1e-5)
+            bce = -(
+                target_ds * torch.log(attn_clamped)
+                + (1.0 - target_ds) * torch.log(1.0 - attn_clamped)
+            ).mean()
+            # Mild sparsity/sharpness entropy penalty so attention concentrates cleanly
+            entropy = -(
+                attn_clamped * torch.log(attn_clamped)
+                + (1.0 - attn_clamped) * torch.log(1.0 - attn_clamped)
+            ).mean()
+            return bce + 0.1 * entropy
 
 
 class SoftClDiceLoss(nn.Module):
@@ -284,68 +291,84 @@ class TextGeoSegLoss(nn.Module):
         pair_valid_mask: torch.Tensor | None = None,
         edge_logits: torch.Tensor | None = None,
     ) -> Dict[str, torch.Tensor]:
-        logits = logits.float()
-        targets = targets.float()
-        total = logits.new_zeros(())
-        components: Dict[str, torch.Tensor] = {}
-
-        if self.bce_weight > 0:
-            l_bce = self.bce(logits, targets)
-            total = total + self.bce_weight * l_bce
-            components["bce"] = l_bce.detach()
-
-        if self.dice_weight > 0:
-            l_dice = self.dice(logits, targets)
-            total = total + self.dice_weight * l_dice
-            components["dice"] = l_dice.detach()
-
-        if self.focal_weight > 0:
-            l_focal = self.focal(logits, targets)
-            total = total + self.focal_weight * l_focal
-            components["focal"] = l_focal.detach()
-
-        if self.boundary_weight > 0:
-            l_bnd = self.boundary(logits, targets)
-            total = total + self.boundary_weight * l_bnd
-            components["boundary"] = l_bnd.detach()
-
-        if self.cldice_weight > 0:
-            l_cld = self.cldice(logits, targets)
-            total = total + self.cldice_weight * l_cld
-            components["cldice"] = l_cld.detach()
-
-        if self.edge_weight > 0 and edge_logits is not None:
-            l_edge = self.edge_contour(edge_logits, targets)
-            total = total + self.edge_weight * l_edge
-            components["edge"] = l_edge.detach()
-
-        if (
-            self.contrastive_weight > 0
-            and pixel_embeddings is not None
-            and text_embedding is not None
-        ):
-            l_con = self.contrastive(pixel_embeddings, text_embedding, targets)
+        with torch.amp.autocast("cuda", enabled=False):
+            logits = logits.float()
+            targets = targets.float()
+            if pixel_embeddings is not None:
+                pixel_embeddings = pixel_embeddings.float()
+            if text_embedding is not None:
+                text_embedding = text_embedding.float()
+            if spatial_attn_map is not None:
+                spatial_attn_map = spatial_attn_map.float()
             if sim_logits is not None:
-                t_ds = F.interpolate(targets, size=sim_logits.shape[-2:], mode="nearest")
-                l_con = 0.5 * (l_con + F.binary_cross_entropy_with_logits(sim_logits, t_ds))
-            total = total + self.contrastive_weight * l_con
-            components["contrastive"] = l_con.detach()
+                sim_logits = sim_logits.float()
+            if opt_sensor_embedding is not None:
+                opt_sensor_embedding = opt_sensor_embedding.float()
+            if sar_sensor_embedding is not None:
+                sar_sensor_embedding = sar_sensor_embedding.float()
+            if edge_logits is not None:
+                edge_logits = edge_logits.float()
 
-        if self.spatial_weight > 0 and spatial_attn_map is not None:
-            l_sp = self.spatial_reg(spatial_attn_map, targets)
-            total = total + self.spatial_weight * l_sp
-            components["spatial"] = l_sp.detach()
+            total = logits.new_zeros(())
+            components: Dict[str, torch.Tensor] = {}
 
-        if (
-            self.sensor_align_weight > 0
-            and opt_sensor_embedding is not None
-            and sar_sensor_embedding is not None
-        ):
-            l_sar = self.sensor_align(
-                opt_sensor_embedding, sar_sensor_embedding, pair_valid_mask=pair_valid_mask
-            )
-            total = total + self.sensor_align_weight * l_sar
-            components["sensor_align"] = l_sar.detach()
+            if self.bce_weight > 0:
+                l_bce = self.bce(logits, targets)
+                total = total + self.bce_weight * l_bce
+                components["bce"] = l_bce.detach()
 
-        components["loss"] = total
-        return components
+            if self.dice_weight > 0:
+                l_dice = self.dice(logits, targets)
+                total = total + self.dice_weight * l_dice
+                components["dice"] = l_dice.detach()
+
+            if self.focal_weight > 0:
+                l_focal = self.focal(logits, targets)
+                total = total + self.focal_weight * l_focal
+                components["focal"] = l_focal.detach()
+
+            if self.boundary_weight > 0:
+                l_bnd = self.boundary(logits, targets)
+                total = total + self.boundary_weight * l_bnd
+                components["boundary"] = l_bnd.detach()
+
+            if self.cldice_weight > 0:
+                l_cld = self.cldice(logits, targets)
+                total = total + self.cldice_weight * l_cld
+                components["cldice"] = l_cld.detach()
+
+            if self.edge_weight > 0 and edge_logits is not None:
+                l_edge = self.edge_contour(edge_logits, targets)
+                total = total + self.edge_weight * l_edge
+                components["edge"] = l_edge.detach()
+
+            if (
+                self.contrastive_weight > 0
+                and pixel_embeddings is not None
+                and text_embedding is not None
+            ):
+                l_con = self.contrastive(pixel_embeddings, text_embedding, targets)
+                if sim_logits is not None:
+                    t_ds = F.interpolate(targets, size=sim_logits.shape[-2:], mode="nearest")
+                    l_con = 0.5 * (l_con + F.binary_cross_entropy_with_logits(sim_logits, t_ds))
+                total = total + self.contrastive_weight * l_con
+                components["contrastive"] = l_con.detach()
+
+            if self.spatial_weight > 0 and spatial_attn_map is not None:
+                l_sp = self.spatial_reg(spatial_attn_map, targets)
+                total = total + self.spatial_weight * l_sp
+                components["spatial"] = l_sp.detach()
+
+            if (
+                self.sensor_align_weight > 0
+                and opt_sensor_embedding is not None
+                and sar_sensor_embedding is not None
+            ):
+                l_sar = self.sensor_align(
+                    opt_sensor_embedding, sar_sensor_embedding, pair_valid_mask=pair_valid_mask
+                )
+                total = total + self.sensor_align_weight * l_sar
+                components["sensor_align"] = l_sar.detach()
+
+            components["loss"] = total
+            return components

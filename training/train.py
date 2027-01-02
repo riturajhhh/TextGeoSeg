@@ -343,20 +343,32 @@ def train_textgeoseg(
                         has_sar=has_sar[:k] if has_sar is not None else None,
                     )
                     l_ov = overlap_criterion(
-                        torch.sigmoid(out.logits[:k, :, dy : dy + h_sub, dx : dx + w_sub]),
-                        torch.sigmoid(sub_out.logits),
+                        torch.sigmoid(out.logits[:k, :, dy : dy + h_sub, dx : dx + w_sub].float()),
+                        torch.sigmoid(sub_out.logits.float()),
                     )
                     loss_dict["overlap"] = l_ov.detach()
                     loss_dict["loss"] = loss_dict["loss"] + overlap_weight * l_ov
 
-                if (
-                    bool(getattr(model, "use_sensor_adaptation", False))
-                    and sar is not None
-                    and has_sar is not None
-                    and bool((has_sar > 0).any())
-                ):
-                    sar_idx = (has_sar > 0).nonzero(as_tuple=True)[0]
-                    sar_queries = [queries[int(i)] for i in sar_idx.tolist()]
+                loss = loss_dict["loss"] / grad_accum
+
+            if not torch.isfinite(loss):
+                optimizer.zero_grad(set_to_none=True)
+                continue
+
+            scaler.scale(loss).backward()
+            step_loss_val = float(loss_dict["loss"].item())
+            # Run SAR-only auxiliary forward+backward after main graph is freed to minimize peak VRAM
+            del out, loss_dict, loss
+
+            if (
+                bool(getattr(model, "use_sensor_adaptation", False))
+                and sar is not None
+                and has_sar is not None
+                and bool((has_sar > 0).any())
+            ):
+                sar_idx = (has_sar > 0).nonzero(as_tuple=True)[0][:2]
+                sar_queries = [queries[int(i)] for i in sar_idx.tolist()]
+                with torch.amp.autocast("cuda", enabled=use_amp):
                     sar_only_out = model(
                         None,
                         queries=sar_queries,
@@ -367,16 +379,18 @@ def train_textgeoseg(
                         has_optical=torch.zeros(len(sar_idx), device=device),
                         has_sar=torch.ones(len(sar_idx), device=device),
                     )
-                    l_sar_only = 0.75 * (
-                        criterion.bce(sar_only_out.logits, masks[sar_idx])
-                        + criterion.dice(sar_only_out.logits, masks[sar_idx])
-                    )
-                    loss_dict["sar_only"] = l_sar_only.detach()
-                    loss_dict["loss"] = loss_dict["loss"] + l_sar_only
+                    with torch.amp.autocast("cuda", enabled=False):
+                        sar_logits_f = sar_only_out.logits.float()
+                        sar_masks_f = masks[sar_idx].float()
+                        l_sar_only = 0.75 * (
+                            criterion.bce(sar_logits_f, sar_masks_f)
+                            + criterion.dice(sar_logits_f, sar_masks_f)
+                        )
+                if torch.isfinite(l_sar_only):
+                    scaler.scale(l_sar_only / grad_accum).backward()
+                    step_loss_val += float(l_sar_only.item())
+                del sar_only_out, l_sar_only
 
-                loss = loss_dict["loss"] / grad_accum
-
-            scaler.scale(loss).backward()
             if step_idx % grad_accum == 0 or step_idx == total_steps:
                 if grad_clip > 0:
                     scaler.unscale_(optimizer)
@@ -385,7 +399,7 @@ def train_textgeoseg(
                 scaler.update()
                 optimizer.zero_grad(set_to_none=True)
 
-            running_loss += float(loss_dict["loss"].item())
+            running_loss += step_loss_val
             steps += 1
             if step_idx % log_interval == 0 or step_idx == total_steps:
                 print(
